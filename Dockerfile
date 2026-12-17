@@ -6,7 +6,7 @@ COPY cmd ./cmd
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/remote-camera-vault ./cmd/server
 
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata && addgroup -S app && adduser -S -G app app
+RUN apk add --no-cache ca-certificates tzdata && addgroup -S -g 1000 app && adduser -S -u 1000 -G app app
 WORKDIR /app
 COPY --from=build /out/remote-camera-vault /app/remote-camera-vault
 COPY web /app/web
