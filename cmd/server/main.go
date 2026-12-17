@@ -328,8 +328,7 @@ func (a *app) syncCamera(c camera) (int, error) {
 	defer cancel()
 	credentials := auth.NTLMCredential{User: c.Username, Password: c.Password}
 	if c.Domain != "" {
-		domain := c.Domain
-		credentials.Domain = &domain
+		credentials.Domain = c.Domain
 	}
 	dialer := &smb2.Dialer{Credentials: credentials, TransportDialer: smb2.TCPDialer{Dialer: &net.Dialer{Timeout: 15 * time.Second}}}
 	session, err := dialer.Dial(ctx, c.Server)
