@@ -1,18 +1,22 @@
 # Remote Camera Vault
 
-Umbrel-ready Go application that copies completed video recordings from Xiaomi cameras over SMB to local SSD storage. It includes a small web interface, multiple camera profiles, scheduled scans, a manual **Sync now** action, and a recent activity log.
+Umbrel-ready Go application that copies completed video recordings from Xiaomi cameras over SMB to local SSD storage. It includes a web interface, multiple camera profiles, scheduled scans, manual sync, and an activity log.
 
 ## First run
 
-Build and start the container with Docker Compose:
+Set a strong application password and start the container:
 
 ```sh
-docker compose up -d --build
+APP_PASSWORD='choose-a-long-password' docker compose up -d --build
 ```
 
-Open `http://<mini-pc-address>:8090`. Add a camera and enter its SMB server address, share name, optional folder, read-only SMB account, and a destination below `/recordings`. Set an interval of at least 30 seconds. The container needs network access to the camera's SMB server on TCP port 445.
+Open `http://<mini-pc-address>:8090` and sign in as `admin` (or the value of `APP_USER`). Add a camera with its SMB server address, share, optional folder, SMB account, and a destination below `/recordings`. Set an interval of at least 30 seconds. The container needs network access to the camera's SMB server on TCP port 445.
 
-The example Compose file persists settings under `./data` and recordings under `./recordings`. For an Umbrel deployment, map those volumes to persistent app-data and SSD directories. Keep the web interface on a trusted LAN; it has no user login. The SMB password is stored in `/data/settings.json` with owner-only file permissions. Use a dedicated read-only account on the camera share.
+The example Compose file persists settings under `./data` and recordings under `./recordings`. For a normal Docker deployment, set `RECORDINGS_DIR` to the host folder on the SSD.
+
+On umbrelOS, once installed as an Umbrel app, grant the app write access to the chosen SSD folder under **App settings в†’ Storage в†’ Access to your folders**. Mount it into the `app` service at `/recordings`, then set camera destinations to `/recordings/<camera-name>`. Output uses Umbrel's local folder mount; Windows network credentials are not needed.
+
+The web interface and settings API use HTTP Basic authentication. Keep the interface on a trusted LAN. The camera SMB password is stored in `/data/settings.json` with owner-only file permissions; use a dedicated read-only account on the camera share.
 
 ## Behavior
 
@@ -25,5 +29,5 @@ The example Compose file persists settings under `./data` and recordings under `
 
 ## Notes
 
-This is the initial working version. The first release handles SMB2/3 using NTLM credentials. Confirm that each camera exposes its recordings as a Windows/SMB share and that the mini-PC can reach it. If the camera is on a different network, routing and firewall rules must permit the mini-PC to reach TCP 445; do not expose SMB directly to the public internet.
+The first release handles SMB2/3 using NTLM credentials. If the camera is on another network, routing and firewall rules must permit the mini-PC to reach TCP 445. Do not expose SMB directly to the public internet.
 
