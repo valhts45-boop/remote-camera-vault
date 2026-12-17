@@ -1,0 +1,38 @@
+manifestVersion: "1.0.0"
+id: rvc-remote-camera-vault
+name: Remote Camera Vault
+tagline: Copy camera recordings to Umbrel storage
+icon: https://raw.githubusercontent.com/valhts45-boop/remote-camera-vault/main/icon.svg
+category: Files
+version: "0.1.0"
+port: 8080
+description: >-
+  Automatically copies finished video recordings from SMB shares to a folder
+  you choose on Umbrel. Configure multiple cameras, scheduled scans, and manual
+  sync from the web interface.
+developer: valhts45-boop
+website: https://github.com/valhts45-boop/remote-camera-vault
+submitter: valhts45-boop
+repo: https://github.com/valhts45-boop/remote-camera-vault
+support: https://github.com/valhts45-boop/remote-camera-vault/issues
+gallery: []
+releaseNotes: Initial community app package.
+dependencies: []
+path: ""
+defaultUsername: admin
+deterministicPassword: true
+storage:
+  dataRoot: data
+folderAccess:
+  - id: recordings
+    name: Recordings
+    note: Choose the folder where copied camera videos will be saved.
+    mounts:
+      - service: server
+        targetPath: /recordings
+        readOnly: false
+environment:
+  - name: APP_USER
+    services:
+      - server
+    default: admin
