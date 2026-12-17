@@ -1,8 +1,8 @@
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod ./
-RUN go mod download github.com/hirochachacha/go-smb2/v2
 COPY cmd ./cmd
+RUN go mod tidy
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/remote-camera-vault ./cmd/server
 
 FROM alpine:3.22
