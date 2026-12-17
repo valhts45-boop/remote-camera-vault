@@ -1,7 +1,7 @@
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod ./
-RUN go mod download
+RUN go mod download github.com/hirochachacha/go-smb2/v2
 COPY cmd ./cmd
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/remote-camera-vault ./cmd/server
 
@@ -16,4 +16,3 @@ ENV ADDR=:8080 CONFIG_PATH=/data/settings.json
 EXPOSE 8080
 VOLUME ["/data", "/recordings"]
 ENTRYPOINT ["/app/remote-camera-vault"]
-
