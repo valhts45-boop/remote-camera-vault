@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -74,6 +75,14 @@ func main() {
 	if err := a.load(); err != nil {
 		log.Fatal(err)
 	}
+	appUser := os.Getenv("APP_USER")
+	if appUser == "" {
+		appUser = "admin"
+	}
+	appPassword := os.Getenv("APP_PASSWORD")
+	if appPassword == "" {
+		log.Fatal("APP_PASSWORD must be set to protect the settings and SMB credentials")
+	}
 	a.addLog("info", "Remote Camera Vault Р·Р°РїСѓС‰РµРЅ")
 	go a.scheduler()
 
@@ -90,9 +99,27 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
-	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: addr, Handler: basicAuth(mux, appUser, appPassword), ReadHeaderTimeout: 5 * time.Second}
 	a.addLog("info", "Р’РµР±-РёРЅС‚РµСЂС„РµР№СЃ СЃР»СѓС€Р°РµС‚ "+addr)
 	log.Fatal(server.ListenAndServe())
+}
+
+func basicAuth(next http.Handler, username, password string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		gotUser, gotPassword, ok := r.BasicAuth()
+		userOK := subtle.ConstantTimeCompare([]byte(gotUser), []byte(username)) == 1
+		passOK := subtle.ConstantTimeCompare([]byte(gotPassword), []byte(password)) == 1
+		if !ok || !userOK || !passOK {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Remote Camera Vault", charset="UTF-8"`)
+			http.Error(w, "РўСЂРµР±СѓРµС‚СЃСЏ РІС…РѕРґ", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (a *app) load() error {
