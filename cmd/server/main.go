@@ -37,8 +37,10 @@ type camera struct {
 }
 
 type settings struct {
-	IntervalSeconds int      `json:"intervalSeconds"`
-	Cameras         []camera `json:"cameras"`
+	IntervalSeconds  int      `json:"intervalSeconds"`
+	SMBRetentionDays int      `json:"smbRetentionDays"`
+	SSDRetentionDays int      `json:"ssdRetentionDays"`
+	Cameras          []camera `json:"cameras"`
 }
 
 type logEntry struct {
@@ -48,13 +50,19 @@ type logEntry struct {
 }
 
 type runStatus struct {
-	Running     bool      `json:"running"`
-	Trigger     string    `json:"trigger,omitempty"`
-	StartedAt   time.Time `json:"startedAt,omitempty"`
-	FinishedAt  time.Time `json:"finishedAt,omitempty"`
-	CopiedFiles int       `json:"copiedFiles"`
-	LastError   string    `json:"lastError,omitempty"`
-	NextRunAt   time.Time `json:"nextRunAt,omitempty"`
+	Running            bool      `json:"running"`
+	Trigger            string    `json:"trigger,omitempty"`
+	StartedAt          time.Time `json:"startedAt,omitempty"`
+	FinishedAt         time.Time `json:"finishedAt,omitempty"`
+	CopiedFiles        int       `json:"copiedFiles"`
+	ProgressBytes      int64     `json:"progressBytes"`
+	ProgressTotal      int64     `json:"progressTotalBytes"`
+	ProgressFiles      int       `json:"progressFilesDone"`
+	ProgressTotalFiles int       `json:"progressTotalFiles"`
+	ProgressCamera     string    `json:"progressCamera,omitempty"`
+	CurrentFile        string    `json:"currentFile,omitempty"`
+	LastError          string    `json:"lastError,omitempty"`
+	NextRunAt          time.Time `json:"nextRunAt,omitempty"`
 }
 
 type app struct {
@@ -64,6 +72,19 @@ type app struct {
 	status     runStatus
 	logs       []logEntry
 	configPath string
+}
+
+type progressWriter struct {
+	writer io.Writer
+	app    *app
+}
+
+func (w progressWriter) Write(p []byte) (int, error) {
+	n, err := w.writer.Write(p)
+	if n > 0 {
+		w.app.addProgressBytes(int64(n))
+	}
+	return n, err
 }
 
 func main() {
@@ -123,7 +144,7 @@ func basicAuth(next http.Handler, username, password string) http.Handler {
 }
 
 func (a *app) load() error {
-	a.config = settings{IntervalSeconds: 300, Cameras: []camera{}}
+	a.config = settings{IntervalSeconds: 300, SMBRetentionDays: 7, SSDRetentionDays: 20, Cameras: []camera{}}
 	data, err := os.ReadFile(a.configPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -133,6 +154,17 @@ func (a *app) load() error {
 	}
 	if err := json.Unmarshal(data, &a.config); err != nil {
 		return fmt.Errorf("parse settings: %w", err)
+	}
+	// Give existing installs the retention periods requested for this setup.
+	var present map[string]json.RawMessage
+	if err := json.Unmarshal(data, &present); err != nil {
+		return fmt.Errorf("parse settings fields: %w", err)
+	}
+	if _, ok := present["smbRetentionDays"]; !ok {
+		a.config.SMBRetentionDays = 7
+	}
+	if _, ok := present["ssdRetentionDays"]; !ok {
+		a.config.SSDRetentionDays = 20
 	}
 	if a.config.IntervalSeconds < 30 {
 		a.config.IntervalSeconds = 300
@@ -221,6 +253,9 @@ func validate(s *settings) error {
 	if s.IntervalSeconds < 30 || s.IntervalSeconds > 86400 {
 		return errors.New("Интервал должен быть от 30 до 86400 секунд")
 	}
+	if s.SMBRetentionDays < 0 || s.SMBRetentionDays > 36500 || s.SSDRetentionDays < 0 || s.SSDRetentionDays > 36500 {
+		return errors.New("Срок хранения должен быть от 0 до 36500 дней; 0 отключает автоудаление")
+	}
 	if len(s.Cameras) > 20 {
 		return errors.New("Можно добавить не более 20 камер")
 	}
@@ -241,7 +276,7 @@ func validate(s *settings) error {
 			return errors.New("ID камер должны быть уникальными")
 		}
 		seen[c.ID] = true
-		if c.Name == "" || c.Server == "" || c.Share == "" || c.Destination == "." || !filepath.IsAbs(c.Destination) {
+		if c.Name == "" || c.Server == "" || c.Share == "" || c.Destination == "." || c.Destination == string(filepath.Separator) || !filepath.IsAbs(c.Destination) {
 			return errors.New("Для каждой камеры укажите имя, сервер SMB, шару и абсолютный путь назначения")
 		}
 		if len(c.Password) > 1024 || len(c.Username) > 256 || len(c.Server) > 255 || len(c.Share) > 255 {
@@ -294,6 +329,12 @@ func (a *app) startSync(trigger string) bool {
 	a.status.NextRunAt = a.status.StartedAt.Add(time.Duration(a.config.IntervalSeconds) * time.Second)
 	a.status.LastError = ""
 	a.status.CopiedFiles = 0
+	a.status.ProgressBytes = 0
+	a.status.ProgressTotal = 0
+	a.status.ProgressFiles = 0
+	a.status.ProgressTotalFiles = 0
+	a.status.ProgressCamera = ""
+	a.status.CurrentFile = ""
 	cfg := a.config
 	a.mu.Unlock()
 	go func() {
@@ -303,8 +344,17 @@ func (a *app) startSync(trigger string) bool {
 			if !c.Enabled {
 				continue
 			}
-			n, err := a.syncCamera(c)
+			n, err := a.syncCamera(c, cfg.SMBRetentionDays)
 			copied += n
+			if cfg.SSDRetentionDays > 0 {
+				removed, pruneErr := a.pruneLocalVideos(c.Destination, cfg.SSDRetentionDays)
+				if removed > 0 {
+					a.addLog("info", fmt.Sprintf("%s: удалено старых файлов с SSD — %d", c.Name, removed))
+				}
+				if pruneErr != nil {
+					err = errors.Join(err, fmt.Errorf("очистка SSD: %w", pruneErr))
+				}
+			}
 			if err != nil {
 				errs = append(errs, c.Name+": "+err.Error())
 				a.addLog("error", c.Name+": "+err.Error())
@@ -326,7 +376,7 @@ func (a *app) startSync(trigger string) bool {
 	return true
 }
 
-func (a *app) syncCamera(c camera) (int, error) {
+func (a *app) syncCamera(c camera, smbRetentionDays int) (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	credentials := auth.NTLMCredential{User: c.Username, Password: c.Password}
@@ -349,6 +399,11 @@ func (a *app) syncCamera(c camera) (int, error) {
 		root = "."
 	}
 	remoteFS := share.WithContext(ctx)
+	progressFiles, progressBytes, err := countVideoFiles(remoteFS, root)
+	if err != nil {
+		return 0, fmt.Errorf("подсчёт файлов: %w", err)
+	}
+	a.setCameraProgress(c.Name, progressFiles, progressBytes)
 	copied := 0
 	err = fs.WalkDir(remoteFS, root, func(remoteName string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -381,12 +436,14 @@ func (a *app) syncCamera(c camera) (int, error) {
 		if !isVideo(rel) {
 			return nil
 		}
+		a.setCurrentFile(filepath.Base(rel))
 		dst := filepath.Join(c.Destination, filepath.FromSlash(rel))
 		check, err := filepath.Rel(c.Destination, dst)
 		if err != nil || check == ".." || strings.HasPrefix(check, ".."+string(filepath.Separator)) {
 			return nil
 		}
 		if existing, err := os.Stat(dst); err == nil && existing.Size() == info.Size() {
+			a.completeProgressFile(info.Size(), false)
 			return nil
 		}
 		if err := os.MkdirAll(filepath.Dir(dst), 0750); err != nil {
@@ -404,7 +461,9 @@ func (a *app) syncCamera(c camera) (int, error) {
 			os.Remove(tmp)
 			return err
 		}
-		_, copyErr := io.Copy(out, in.WithContext(ctx))
+		_, copyErr := io.Copy(progressWriter{writer: out, app: a}, in.WithContext(ctx))
+		// The SMB reader must keep the request context, while the local writer
+		// reports each successfully written chunk to the live status endpoint.
 		closeRemoteErr := in.Close(ctx)
 		syncErr := out.Sync()
 		closeErr := out.Close()
@@ -428,15 +487,205 @@ func (a *app) syncCamera(c camera) (int, error) {
 			os.Remove(tmp)
 			return err
 		}
+		if err := os.Chtimes(dst, info.ModTime(), info.ModTime()); err != nil {
+			a.addLog("error", fmt.Sprintf("%s: не удалось сохранить дату файла %s: %v", c.Name, filepath.Base(dst), err))
+		}
 		copied++
+		a.completeProgressFile(0, true)
 		a.addLog("info", c.Name+": сохранён "+filepath.Base(dst))
 		return nil
 	})
+	var syncErr error
 	if err != nil {
-		return copied, fmt.Errorf("чтение файлов: %w", err)
+		syncErr = fmt.Errorf("чтение файлов: %w", err)
+	} else {
+		a.addLog("info", fmt.Sprintf("%s: проверена SMB-папка %s", c.Name, root))
 	}
-	a.addLog("info", fmt.Sprintf("%s: проверена SMB-папка %s", c.Name, root))
-	return copied, nil
+	// Remove old source recordings only after a complete SMB scan and only when
+	// an equal-sized copy is present on the SSD.
+	if syncErr == nil && smbRetentionDays > 0 {
+		removed, pruneErr := a.pruneRemoteVideos(ctx, share, root, c, smbRetentionDays)
+		if removed > 0 {
+			a.addLog("info", fmt.Sprintf("%s: удалено старых файлов с SMB — %d", c.Name, removed))
+		}
+		if pruneErr != nil {
+			syncErr = errors.Join(syncErr, fmt.Errorf("очистка SMB: %w", pruneErr))
+		}
+	}
+	return copied, syncErr
+}
+
+func countVideoFiles(remoteFS fs.FS, root string) (int, int64, error) {
+	count := 0
+	var totalBytes int64
+	err := fs.WalkDir(remoteFS, root, func(name string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() || !isVideo(name) {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			// A camera may rotate a file between directory listing and stat.
+			return nil
+		}
+		if info.Mode().IsRegular() && time.Since(info.ModTime()) >= 2*time.Minute {
+			count++
+			totalBytes += info.Size()
+		}
+		return nil
+	})
+	return count, totalBytes, err
+}
+
+func (a *app) setCameraProgress(name string, files int, totalBytes int64) {
+	a.mu.Lock()
+	a.status.ProgressCamera = name
+	a.status.ProgressFiles = 0
+	a.status.ProgressTotalFiles = files
+	a.status.ProgressBytes = 0
+	a.status.ProgressTotal = totalBytes
+	a.status.CurrentFile = ""
+	a.mu.Unlock()
+}
+
+func (a *app) setCurrentFile(name string) {
+	a.mu.Lock()
+	a.status.CurrentFile = name
+	a.mu.Unlock()
+}
+
+func (a *app) addProgressBytes(n int64) {
+	a.mu.Lock()
+	a.status.ProgressBytes += n
+	a.mu.Unlock()
+}
+
+func (a *app) completeProgressFile(size int64, copied bool) {
+	a.mu.Lock()
+	if !copied {
+		a.status.ProgressBytes += size
+	}
+	a.status.ProgressFiles++
+	if copied {
+		a.status.CopiedFiles++
+	}
+	a.status.CurrentFile = ""
+	a.mu.Unlock()
+}
+
+func (a *app) pruneRemoteVideos(ctx context.Context, share *smb2.Share, root string, c camera, days int) (int, error) {
+	if days <= 0 {
+		return 0, nil
+	}
+	cutoff := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
+	remoteFS := share.WithContext(ctx)
+	removed := 0
+	var removeErrs []error
+	err := fs.WalkDir(remoteFS, root, func(remoteName string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() || !isVideo(remoteName) {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || !info.ModTime().Before(cutoff) {
+			return nil
+		}
+		rel, ok := remoteRelativePath(root, remoteName)
+		if !ok {
+			return nil
+		}
+		dst := filepath.Join(c.Destination, filepath.FromSlash(rel))
+		check, err := filepath.Rel(c.Destination, dst)
+		if err != nil || check == ".." || strings.HasPrefix(check, ".."+string(filepath.Separator)) {
+			return nil
+		}
+		localInfo, err := os.Stat(dst)
+		if err != nil || !localInfo.Mode().IsRegular() || localInfo.Size() != info.Size() {
+			return nil
+		}
+		if err := share.Remove(ctx, remoteName); err != nil {
+			removeErrs = append(removeErrs, fmt.Errorf("%s: %w", remoteName, err))
+			return nil
+		}
+		removed++
+		a.addLog("info", c.Name+": удалён старый SMB-файл "+filepath.Base(remoteName))
+		return nil
+	})
+	if err != nil {
+		removeErrs = append(removeErrs, err)
+	}
+	return removed, errors.Join(removeErrs...)
+}
+
+func (a *app) pruneLocalVideos(destination string, days int) (int, error) {
+	if days <= 0 {
+		return 0, nil
+	}
+	root, err := filepath.Abs(destination)
+	if err != nil {
+		return 0, err
+	}
+	if root == string(filepath.Separator) {
+		return 0, errors.New("путь назначения не может быть корнем диска")
+	}
+	cutoff := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
+	removed := 0
+	var removeErrs []error
+	err = filepath.WalkDir(root, func(file string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			removeErrs = append(removeErrs, walkErr)
+			return nil
+		}
+		if entry.IsDir() || !isVideo(file) {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			removeErrs = append(removeErrs, err)
+			return nil
+		}
+		if !info.Mode().IsRegular() || !info.ModTime().Before(cutoff) {
+			return nil
+		}
+		rel, err := filepath.Rel(root, file)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return nil
+		}
+		if err := os.Remove(file); err != nil {
+			removeErrs = append(removeErrs, fmt.Errorf("%s: %w", rel, err))
+			return nil
+		}
+		removed++
+		a.addLog("info", "Удалён старый файл с SSD: "+filepath.Base(file))
+		return nil
+	})
+	if err != nil {
+		removeErrs = append(removeErrs, err)
+	}
+	return removed, errors.Join(removeErrs...)
+}
+
+func remoteRelativePath(root, remoteName string) (string, bool) {
+	remoteName = path.Clean(remoteName)
+	rel := remoteName
+	if root != "." {
+		prefix := strings.TrimSuffix(root, "/") + "/"
+		if !strings.HasPrefix(remoteName, prefix) {
+			return "", false
+		}
+		rel = strings.TrimPrefix(remoteName, prefix)
+	}
+	if rel == "" || rel == "." || path.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, "../") {
+		return "", false
+	}
+	return rel, true
 }
 
 func isVideo(name string) bool {
@@ -462,4 +711,3 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
-
