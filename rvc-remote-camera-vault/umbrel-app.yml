@@ -4,7 +4,7 @@ name: Remote Camera Vault
 tagline: Copy camera recordings to Umbrel storage
 icon: https://raw.githubusercontent.com/valhts45-boop/remote-camera-vault/main/icon.svg
 category: Files
-version: "0.1.0"
+version: "0.1.1"
 port: 8080
 description: >-
   Automatically copies finished video recordings from SMB shares to a folder
@@ -16,7 +16,7 @@ submitter: valhts45-boop
 repo: https://github.com/valhts45-boop/remote-camera-vault
 support: https://github.com/valhts45-boop/remote-camera-vault/issues
 gallery: []
-releaseNotes: Initial community app package.
+releaseNotes: Fixed Russian text encoding and empty camera settings handling.
 dependencies: []
 path: ""
 defaultUsername: admin
