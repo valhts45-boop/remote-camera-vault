@@ -15,35 +15,35 @@
 <body>
   <main class="shell">
     <header class="topbar">
-      <div class="brand"><div class="logo">вЊ‚</div><div><strong>REMOTE CAMERA VAULT</strong><small>РҐСЂР°РЅРёР»РёС‰Рµ Р·Р°РїРёСЃРµР№ РєР°РјРµСЂ</small></div></div>
-      <div id="connection" class="chip">РџРѕРґРєР»СЋС‡Р°РµРјСЃСЏвЂ¦</div>
+      <div class="brand"><div class="logo">⌂</div><div><strong>REMOTE CAMERA VAULT</strong><small>Хранилище записей камер</small></div></div>
+      <div id="connection" class="chip">Подключаемся…</div>
     </header>
     <section class="hero">
-      <div><h1>Р—Р°РїРёСЃРё РІ РЅР°РґС‘Р¶РЅРѕРј РјРµСЃС‚Рµ.</h1><p>РљРѕРїРёСЂСѓР№С‚Рµ РЅРѕРІС‹Рµ РІРёРґРµРѕ СЃ РєР°РјРµСЂ РїРѕ SMB РЅР° SSD Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё. РЎРѕСЃС‚РѕСЏРЅРёРµ СЃРёРЅС…СЂРѕРЅРёР·Р°С†РёРё Рё Р¶СѓСЂРЅР°Р» вЂ” РЅР° РѕРґРЅРѕР№ СЃС‚СЂР°РЅРёС†Рµ.</p></div>
-      <div class="actions"><button id="sync" class="btn primary">в†» &nbsp;РЎРёРЅС…СЂРѕРЅРёР·РёСЂРѕРІР°С‚СЊ СЃРµР№С‡Р°СЃ</button><button id="save" class="btn">РЎРѕС…СЂР°РЅРёС‚СЊ РЅР°СЃС‚СЂРѕР№РєРё</button></div>
+      <div><h1>Записи в надёжном месте.</h1><p>Копируйте новые видео с камер по SMB на SSD автоматически. Состояние синхронизации и журнал — на одной странице.</p></div>
+      <div class="actions"><button id="sync" class="btn primary">↻ &nbsp;Синхронизировать сейчас</button><button id="save" class="btn">Сохранить настройки</button></div>
     </section>
     <div class="grid">
       <section class="panel">
-        <div class="panel-head"><h2>РљР°РјРµСЂС‹ Рё С…СЂР°РЅРёР»РёС‰Рµ</h2><button id="add" class="btn">пј‹ Р”РѕР±Р°РІРёС‚СЊ РєР°РјРµСЂСѓ</button></div>
-        <div class="interval"><div class="field"><label for="interval">РРЅС‚РµСЂРІР°Р» СЃРёРЅС…СЂРѕРЅРёР·Р°С†РёРё, СЃРµРєСѓРЅРґ</label><input id="interval" type="number" min="30" max="86400" value="300"></div><span class="muted">РѕС‚ 30 СЃРµРєСѓРЅРґ</span></div>
+        <div class="panel-head"><h2>Камеры и хранилище</h2><button id="add" class="btn">＋ Добавить камеру</button></div>
+        <div class="interval"><div class="field"><label for="interval">Интервал синхронизации, секунд</label><input id="interval" type="number" min="30" max="86400" value="300"></div><span class="muted">от 30 секунд</span></div>
         <div id="cameras" class="camera-list" style="margin-top:16px"></div>
-        <p class="hint">РџР°СЂРѕР»СЊ SMB С…СЂР°РЅРёС‚СЃСЏ РІ С„Р°Р№Р»Рµ РЅР°СЃС‚СЂРѕРµРє РїСЂРёР»РѕР¶РµРЅРёСЏ СЃ РїСЂР°РІР°РјРё С‚РѕР»СЊРєРѕ РґР»СЏ РІР»Р°РґРµР»СЊС†Р°. РќРµ РїСѓР±Р»РёРєСѓР№С‚Рµ РІРµР±-РёРЅС‚РµСЂС„РµР№СЃ РІ РѕС‚РєСЂС‹С‚С‹Р№ РёРЅС‚РµСЂРЅРµС‚.</p>
+        <p class="hint">Пароль SMB хранится в файле настроек приложения с правами только для владельца. Не публикуйте веб-интерфейс в открытый интернет.</p>
       </section>
       <div style="display:grid;gap:18px;align-content:start">
         <section class="panel">
-          <div class="panel-head"><h2>РЎРѕСЃС‚РѕСЏРЅРёРµ</h2><span id="trigger" class="chip">РћР¶РёРґР°РЅРёРµ</span></div>
-          <div class="status-main"><i id="pulse" class="pulse"></i><div id="statusTitle" class="status-title">Р—Р°РіСЂСѓР·РєР°вЂ¦</div></div>
+          <div class="panel-head"><h2>Состояние</h2><span id="trigger" class="chip">Ожидание</span></div>
+          <div class="status-main"><i id="pulse" class="pulse"></i><div id="statusTitle" class="status-title">Загрузка…</div></div>
           <div class="stats">
-            <div class="stat"><span>РЎРєРѕРїРёСЂРѕРІР°РЅРѕ Р·Р° Р·Р°РїСѓСЃРє</span><strong id="copied">вЂ”</strong></div>
-            <div class="stat"><span>РџРѕСЃР»РµРґРЅРёР№ Р·Р°РїСѓСЃРє</span><strong id="finished">вЂ”</strong></div>
-            <div class="stat"><span>РЎР»РµРґСѓСЋС‰РёР№ Р·Р°РїСѓСЃРє</span><strong id="next">вЂ”</strong></div>
-            <div class="stat"><span>РћС€РёР±РєР°</span><strong id="error">РќРµС‚</strong></div>
+            <div class="stat"><span>Скопировано за запуск</span><strong id="copied">—</strong></div>
+            <div class="stat"><span>Последний запуск</span><strong id="finished">—</strong></div>
+            <div class="stat"><span>Следующий запуск</span><strong id="next">—</strong></div>
+            <div class="stat"><span>Ошибка</span><strong id="error">Нет</strong></div>
           </div>
         </section>
-        <section class="panel"><div class="panel-head"><h2>Р–СѓСЂРЅР°Р» СЃРёРЅС…СЂРѕРЅРёР·Р°С†РёРё</h2><span class="muted">РїРѕСЃР»РµРґРЅРёРµ СЃРѕР±С‹С‚РёСЏ</span></div><div id="logs" class="log-list"><div class="empty">Р—Р°РіСЂСѓР¶Р°РµРј Р¶СѓСЂРЅР°Р»вЂ¦</div></div></section>
+        <section class="panel"><div class="panel-head"><h2>Журнал синхронизации</h2><span class="muted">последние события</span></div><div id="logs" class="log-list"><div class="empty">Загружаем журнал…</div></div></section>
       </div>
     </div>
-    <div class="foot">Remote Camera Vault В· СЂР°Р±РѕС‚Р°РµС‚ Р»РѕРєР°Р»СЊРЅРѕ РІ РІР°С€РµР№ СЃРµС‚Рё</div>
+    <div class="foot">Remote Camera Vault · работает локально в вашей сети</div>
   </main>
   <div id="toast" class="toast"></div>
   <script>
@@ -53,41 +53,42 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     function notify(message, error=false){const el=$("#toast");el.textContent=message;el.classList.toggle("error",error);el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3600)}
     function renderCameras(){
+      settings.cameras=Array.isArray(settings.cameras)?settings.cameras:[];
       const host=$("#cameras");host.innerHTML="";
-      if(!settings.cameras.length) host.innerHTML='<div class="empty">РџРѕРєР° РЅРµС‚ РєР°РјРµСЂ. Р”РѕР±Р°РІСЊС‚Рµ РєР°РјРµСЂСѓ, С‡С‚РѕР±С‹ РЅР°СЃС‚СЂРѕРёС‚СЊ SMB-РїРѕРґРєР»СЋС‡РµРЅРёРµ.</div>';
+      if(!settings.cameras.length) host.innerHTML='<div class="empty">Пока нет камер. Добавьте камеру, чтобы настроить SMB-подключение.</div>';
       settings.cameras.forEach((c,i)=>{
         const card=document.createElement("article");card.className="camera";card.innerHTML=`
-          <div class="camera-top"><div><span class="camera-title">${esc(c.name||"РќРѕРІР°СЏ РєР°РјРµСЂР°")}</span><span class="camera-id">${esc(c.id||"")}</span></div><div style="display:flex;align-items:center;gap:12px"><label class="toggle"><input data-k="enabled" type="checkbox" ${c.enabled?"checked":""}> РђРєС‚РёРІРЅР°</label><button class="remove" type="button">РЈРґР°Р»РёС‚СЊ</button></div></div>
+          <div class="camera-top"><div><span class="camera-title">${esc(c.name||"Новая камера")}</span><span class="camera-id">${esc(c.id||"")}</span></div><div style="display:flex;align-items:center;gap:12px"><label class="toggle"><input data-k="enabled" type="checkbox" ${c.enabled?"checked":""}> Активна</label><button class="remove" type="button">Удалить</button></div></div>
           <div class="camera-grid">
-            ${field("РќР°Р·РІР°РЅРёРµ","name",c.name,"РќР°РїСЂРёРјРµСЂ, Р“Р°СЂР°Р¶")}${field("ID","id",c.id,"garage")}
-            ${field("РЎРµСЂРІРµСЂ SMB","server",c.server,"192.168.1.50")}${field("РћР±С‰Р°СЏ РїР°РїРєР°","share",c.share,"smb")}
-            ${field("РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ","username",c.username,"camera-reader")}${field("Р”РѕРјРµРЅ (РµСЃР»Рё РЅСѓР¶РµРЅ)","domain",c.domain,"WORKGROUP")}
-            ${field("РџР°СЂРѕР»СЊ SMB","password","",c.passwordSet?"РџР°СЂРѕР»СЊ СЃРѕС…СЂР°РЅС‘РЅ вЂ” РїСѓСЃС‚РѕРµ РїРѕР»Рµ РЅРµ РёР·РјРµРЅРёС‚ РµРіРѕ":"Р’РІРµРґРёС‚Рµ РїР°СЂРѕР»СЊ", "password")}
-            ${field("РџР°РїРєР° РЅР° РєР°РјРµСЂРµ","remotePath",c.remotePath,"recordings")}${field("РџР°РїРєР° РЅР° SSD","destination",c.destination||`/recordings/${c.id||"camera"}`,"/recordings/garage")}
+            ${field("Название","name",c.name,"Например, Гараж")}${field("ID","id",c.id,"garage")}
+            ${field("Сервер SMB","server",c.server,"192.168.1.50")}${field("Общая папка","share",c.share,"smb")}
+            ${field("Пользователь","username",c.username,"camera-reader")}${field("Домен (если нужен)","domain",c.domain,"WORKGROUP")}
+            ${field("Пароль SMB","password","",c.passwordSet?"Пароль сохранён — пустое поле не изменит его":"Введите пароль", "password")}
+            ${field("Папка на камере","remotePath",c.remotePath,"recordings")}${field("Папка на SSD","destination",c.destination||`/recordings/${c.id||"camera"}`,"/recordings/garage")}
           </div>`;
-        card.querySelectorAll("[data-k]").forEach(input=>{const key=input.dataset.k;input.addEventListener("input",()=>{settings.cameras[i][key]=input.type==="checkbox"?input.checked:input.value;if(key==="name")card.querySelector(".camera-title").textContent=input.value||"РќРѕРІР°СЏ РєР°РјРµСЂР°";if(key==="id")card.querySelector(".camera-id").textContent=input.value})});
+        card.querySelectorAll("[data-k]").forEach(input=>{const key=input.dataset.k;input.addEventListener("input",()=>{settings.cameras[i][key]=input.type==="checkbox"?input.checked:input.value;if(key==="name")card.querySelector(".camera-title").textContent=input.value||"Новая камера";if(key==="id")card.querySelector(".camera-id").textContent=input.value})});
         card.querySelector(".remove").addEventListener("click",()=>{settings.cameras.splice(i,1);renderCameras()});host.append(card);
       });
       $("#interval").value=settings.intervalSeconds||300;
     }
     function field(label,key,value,placeholder,type="text"){return `<div class="field"><label>${esc(label)}</label><input data-k="${key}" type="${type}" value="${esc(value||"")}" placeholder="${esc(placeholder)}"></div>`}
     async function request(url,options={}){const res=await fetch(url,{headers:{"Content-Type":"application/json",...(options.headers||{})},...options});if(!res.ok){const t=await res.text();throw new Error(t||`HTTP ${res.status}`)}return res.status===204?null:res.json()}
-    async function loadSettings(){settings=await request("/api/settings");renderCameras()}
+    async function loadSettings(){settings=await request("/api/settings");settings.cameras=Array.isArray(settings.cameras)?settings.cameras:[];renderCameras()}
     async function saveSettings(){
       const next={intervalSeconds:Number($("#interval").value),cameras:settings.cameras.map(c=>({...c}))};
       document.querySelectorAll(".camera").forEach((card,i)=>card.querySelectorAll("[data-k]").forEach(input=>{const key=input.dataset.k;if(key==="password"){if(input.value)next.cameras[i].password=input.value}else next.cameras[i][key]=input.type==="checkbox"?input.checked:input.value.trim()}));
-      const result=await request("/api/settings",{method:"PUT",body:JSON.stringify(next)});if(result.saved){settings=await request("/api/settings");renderCameras();notify("РќР°СЃС‚СЂРѕР№РєРё СЃРѕС…СЂР°РЅРµРЅС‹")}
+      const result=await request("/api/settings",{method:"PUT",body:JSON.stringify(next)});if(result.saved){settings=await request("/api/settings");renderCameras();notify("Настройки сохранены")}
     }
     async function refresh(){
-      try{const [s,logs]=await Promise.all([request("/api/status"),request("/api/logs")]);$("#connection").textContent="РџСЂРёР»РѕР¶РµРЅРёРµ СЂР°Р±РѕС‚Р°РµС‚";$("#connection").classList.add("online");$("#statusTitle").textContent=s.running?"РЎРёРЅС…СЂРѕРЅРёР·Р°С†РёСЏ РёРґС‘С‚":s.lastError?"Р•СЃС‚СЊ РѕС€РёР±РєР°":"Р“РѕС‚РѕРІРѕ";$("#pulse").className="pulse "+(s.running?"running":s.lastError?"error":"ok");$("#trigger").textContent=s.trigger||"РћР¶РёРґР°РЅРёРµ";$("#copied").textContent=s.copiedFiles;$("#finished").textContent=formatDate(s.finishedAt);$("#next").textContent=formatDate(s.nextRunAt);$("#error").textContent=s.lastError||"РќРµС‚";$("#error").style.color=s.lastError?"var(--red)":"var(--green)";
-        const list=$("#logs");list.innerHTML=logs.length?logs.slice().reverse().map(l=>`<div class="log"><time>${formatTime(l.time)}</time><span class="${esc(l.level)}">${esc(l.message)}</span></div>`).join(""):'<div class="empty">РЎРѕР±С‹С‚РёР№ РїРѕРєР° РЅРµС‚.</div>';
-      }catch(e){$("#connection").textContent="РќРµС‚ СЃРІСЏР·Рё СЃ РїСЂРёР»РѕР¶РµРЅРёРµРј";$("#connection").classList.remove("online")}
+      try{const [s,logs]=await Promise.all([request("/api/status"),request("/api/logs")]);$("#connection").textContent="Приложение работает";$("#connection").classList.add("online");$("#statusTitle").textContent=s.running?"Синхронизация идёт":s.lastError?"Есть ошибка":"Готово";$("#pulse").className="pulse "+(s.running?"running":s.lastError?"error":"ok");$("#trigger").textContent=s.trigger||"Ожидание";$("#copied").textContent=s.copiedFiles;$("#finished").textContent=formatDate(s.finishedAt);$("#next").textContent=formatDate(s.nextRunAt);$("#error").textContent=s.lastError||"Нет";$("#error").style.color=s.lastError?"var(--red)":"var(--green)";
+        const list=$("#logs");list.innerHTML=logs.length?logs.slice().reverse().map(l=>`<div class="log"><time>${formatTime(l.time)}</time><span class="${esc(l.level)}">${esc(l.message)}</span></div>`).join(""):'<div class="empty">Событий пока нет.</div>';
+      }catch(e){$("#connection").textContent="Нет связи с приложением";$("#connection").classList.remove("online")}
     }
-    function formatDate(v){if(!v||v.startsWith("0001-"))return "вЂ”";return new Date(v).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}
-    function formatTime(v){return v?new Date(v).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"вЂ”"}
-    $("#add").addEventListener("click",()=>{const id="camera-"+(settings.cameras.length+1);settings.cameras.push({id,name:"РќРѕРІР°СЏ РєР°РјРµСЂР°",server:"",share:"",username:"",domain:"",remotePath:"",destination:`/recordings/${id}`,enabled:true});renderCameras()});
+    function formatDate(v){if(!v||v.startsWith("0001-"))return "—";return new Date(v).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}
+    function formatTime(v){return v?new Date(v).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"—"}
+    $("#add").addEventListener("click",()=>{const id="camera-"+(settings.cameras.length+1);settings.cameras.push({id,name:"Новая камера",server:"",share:"",username:"",domain:"",remotePath:"",destination:`/recordings/${id}`,enabled:true});renderCameras()});
     $("#save").addEventListener("click",async()=>{try{await saveSettings()}catch(e){notify(e.message,true)}});
-    $("#sync").addEventListener("click",async()=>{const b=$("#sync");b.disabled=true;try{await request("/api/sync",{method:"POST"});notify("РЎРёРЅС…СЂРѕРЅРёР·Р°С†РёСЏ Р·Р°РїСѓС‰РµРЅР°");await refresh()}catch(e){notify(e.message,true)}finally{setTimeout(()=>b.disabled=false,1200)}});
+    $("#sync").addEventListener("click",async()=>{const b=$("#sync");b.disabled=true;try{await request("/api/sync",{method:"POST"});notify("Синхронизация запущена");await refresh()}catch(e){notify(e.message,true)}finally{setTimeout(()=>b.disabled=false,1200)}});
     (async()=>{try{await loadSettings();await refresh()}catch(e){notify(e.message,true)}setInterval(refresh,5000)})();
   </script>
 </body>

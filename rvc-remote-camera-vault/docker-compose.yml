@@ -7,7 +7,7 @@ services:
       APP_PORT: 8080
 
   server:
-    image: ghcr.io/valhts45-boop/remote-camera-vault:0.1.0
+    image: ghcr.io/valhts45-boop/remote-camera-vault:0.1.1
     user: "1000:1000"
     init: true
     restart: on-failure
