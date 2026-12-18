@@ -83,7 +83,7 @@ func main() {
 	if appPassword == "" {
 		log.Fatal("APP_PASSWORD must be set to protect the settings and SMB credentials")
 	}
-	a.addLog("info", "Remote Camera Vault Р·Р°РїСѓС‰РµРЅ")
+	a.addLog("info", "Remote Camera Vault запущен")
 	go a.scheduler()
 
 	mux := http.NewServeMux()
@@ -100,7 +100,7 @@ func main() {
 		addr = ":8080"
 	}
 	server := &http.Server{Addr: addr, Handler: basicAuth(mux, appUser, appPassword), ReadHeaderTimeout: 5 * time.Second}
-	a.addLog("info", "Р’РµР±-РёРЅС‚РµСЂС„РµР№СЃ СЃР»СѓС€Р°РµС‚ "+addr)
+	a.addLog("info", "Веб-интерфейс слушает "+addr)
 	log.Fatal(server.ListenAndServe())
 }
 
@@ -115,7 +115,7 @@ func basicAuth(next http.Handler, username, password string) http.Handler {
 		passOK := subtle.ConstantTimeCompare([]byte(gotPassword), []byte(password)) == 1
 		if !ok || !userOK || !passOK {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Remote Camera Vault", charset="UTF-8"`)
-			http.Error(w, "РўСЂРµР±СѓРµС‚СЃСЏ РІС…РѕРґ", http.StatusUnauthorized)
+			http.Error(w, "Требуется вход", http.StatusUnauthorized)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -136,6 +136,9 @@ func (a *app) load() error {
 	}
 	if a.config.IntervalSeconds < 30 {
 		a.config.IntervalSeconds = 300
+	}
+	if a.config.Cameras == nil {
+		a.config.Cameras = []camera{}
 	}
 	return nil
 }
@@ -182,7 +185,7 @@ func (a *app) handleSettings(w http.ResponseWriter, r *http.Request) {
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256*1024))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&next); err != nil {
-			http.Error(w, "РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ JSON: "+err.Error(), http.StatusBadRequest)
+			http.Error(w, "Некорректный JSON: "+err.Error(), http.StatusBadRequest)
 			return
 		}
 		if err := validate(&next); err != nil {
@@ -203,23 +206,23 @@ func (a *app) handleSettings(w http.ResponseWriter, r *http.Request) {
 		err := a.saveLocked()
 		a.mu.Unlock()
 		if err != nil {
-			http.Error(w, "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ РЅР°СЃС‚СЂРѕР№РєРё", http.StatusInternalServerError)
+			http.Error(w, "Не удалось сохранить настройки", http.StatusInternalServerError)
 			return
 		}
-		a.addLog("info", "РќР°СЃС‚СЂРѕР№РєРё СЃРѕС…СЂР°РЅРµРЅС‹")
+		a.addLog("info", "Настройки сохранены")
 		writeJSON(w, http.StatusOK, map[string]bool{"saved": true})
 	default:
 		w.Header().Set("Allow", "GET, PUT")
-		http.Error(w, "РњРµС‚РѕРґ РЅРµ РїРѕРґРґРµСЂР¶РёРІР°РµС‚СЃСЏ", http.StatusMethodNotAllowed)
+		http.Error(w, "Метод не поддерживается", http.StatusMethodNotAllowed)
 	}
 }
 
 func validate(s *settings) error {
 	if s.IntervalSeconds < 30 || s.IntervalSeconds > 86400 {
-		return errors.New("РРЅС‚РµСЂРІР°Р» РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ РѕС‚ 30 РґРѕ 86400 СЃРµРєСѓРЅРґ")
+		return errors.New("Интервал должен быть от 30 до 86400 секунд")
 	}
 	if len(s.Cameras) > 20 {
-		return errors.New("РњРѕР¶РЅРѕ РґРѕР±Р°РІРёС‚СЊ РЅРµ Р±РѕР»РµРµ 20 РєР°РјРµСЂ")
+		return errors.New("Можно добавить не более 20 камер")
 	}
 	seen := map[string]bool{}
 	for i := range s.Cameras {
@@ -232,17 +235,17 @@ func validate(s *settings) error {
 		c.RemotePath = strings.Trim(strings.TrimSpace(c.RemotePath), "/")
 		c.Destination = filepath.Clean(strings.TrimSpace(c.Destination))
 		if c.ID == "" || len(c.ID) > 64 || strings.ContainsAny(c.ID, `/\\`) {
-			return errors.New("РЈ РєР°Р¶РґРѕР№ РєР°РјРµСЂС‹ РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ РєРѕСЂРѕС‚РєРёР№ СѓРЅРёРєР°Р»СЊРЅС‹Р№ ID")
+			return errors.New("У каждой камеры должен быть короткий уникальный ID")
 		}
 		if seen[c.ID] {
-			return errors.New("ID РєР°РјРµСЂ РґРѕР»Р¶РЅС‹ Р±С‹С‚СЊ СѓРЅРёРєР°Р»СЊРЅС‹РјРё")
+			return errors.New("ID камер должны быть уникальными")
 		}
 		seen[c.ID] = true
 		if c.Name == "" || c.Server == "" || c.Share == "" || c.Destination == "." || !filepath.IsAbs(c.Destination) {
-			return errors.New("Р”Р»СЏ РєР°Р¶РґРѕР№ РєР°РјРµСЂС‹ СѓРєР°Р¶РёС‚Рµ РёРјСЏ, СЃРµСЂРІРµСЂ SMB, С€Р°СЂСѓ Рё Р°Р±СЃРѕР»СЋС‚РЅС‹Р№ РїСѓС‚СЊ РЅР°Р·РЅР°С‡РµРЅРёСЏ")
+			return errors.New("Для каждой камеры укажите имя, сервер SMB, шару и абсолютный путь назначения")
 		}
 		if len(c.Password) > 1024 || len(c.Username) > 256 || len(c.Server) > 255 || len(c.Share) > 255 {
-			return errors.New("РћРґРЅРѕ РёР· РїРѕР»РµР№ РєР°РјРµСЂС‹ СЃР»РёС€РєРѕРј РґР»РёРЅРЅРѕРµ")
+			return errors.New("Одно из полей камеры слишком длинное")
 		}
 	}
 	return nil
@@ -256,8 +259,8 @@ func (a *app) handleLogs(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *app) handleSync(w http.ResponseWriter, _ *http.Request) {
-	if !a.startSync("РІСЂСѓС‡РЅСѓСЋ") {
-		http.Error(w, "РЎРёРЅС…СЂРѕРЅРёР·Р°С†РёСЏ СѓР¶Рµ РІС‹РїРѕР»РЅСЏРµС‚СЃСЏ", http.StatusConflict)
+	if !a.startSync("вручную") {
+		http.Error(w, "Синхронизация уже выполняется", http.StatusConflict)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "started"})
@@ -275,7 +278,7 @@ func (a *app) scheduler() {
 		}
 		a.mu.Unlock()
 		if due {
-			a.startSync("РїРѕ СЂР°СЃРїРёСЃР°РЅРёСЋ")
+			a.startSync("по расписанию")
 		}
 	}
 }
@@ -317,7 +320,7 @@ func (a *app) startSync(trigger string) bool {
 		a.status.NextRunAt = time.Now().Add(time.Duration(cfg.IntervalSeconds) * time.Second)
 		a.mu.Unlock()
 		if len(errs) == 0 {
-			a.addLog("success", fmt.Sprintf("РЎРёРЅС…СЂРѕРЅРёР·Р°С†РёСЏ Р·Р°РІРµСЂС€РµРЅР°: СЃРєРѕРїРёСЂРѕРІР°РЅРѕ С„Р°Р№Р»РѕРІ вЂ” %d", copied))
+			a.addLog("success", fmt.Sprintf("Синхронизация завершена: скопировано файлов — %d", copied))
 		}
 	}()
 	return true
@@ -333,12 +336,12 @@ func (a *app) syncCamera(c camera) (int, error) {
 	dialer := &smb2.Dialer{Credentials: credentials, TransportDialer: smb2.TCPDialer{Dialer: &net.Dialer{Timeout: 15 * time.Second}}}
 	session, err := dialer.Dial(ctx, c.Server)
 	if err != nil {
-		return 0, fmt.Errorf("РїРѕРґРєР»СЋС‡РµРЅРёРµ SMB: %w", err)
+		return 0, fmt.Errorf("подключение SMB: %w", err)
 	}
 	defer session.Close()
 	share, err := session.Mount(ctx, c.Share)
 	if err != nil {
-		return 0, fmt.Errorf("РїРѕРґРєР»СЋС‡РµРЅРёРµ Рє С€Р°СЂРµ %q: %w", c.Share, err)
+		return 0, fmt.Errorf("подключение к шаре %q: %w", c.Share, err)
 	}
 	defer share.Unmount(context.Background())
 	root := path.Clean(c.RemotePath)
@@ -426,13 +429,13 @@ func (a *app) syncCamera(c camera) (int, error) {
 			return err
 		}
 		copied++
-		a.addLog("info", c.Name+": СЃРѕС…СЂР°РЅС‘РЅ "+filepath.Base(dst))
+		a.addLog("info", c.Name+": сохранён "+filepath.Base(dst))
 		return nil
 	})
 	if err != nil {
-		return copied, fmt.Errorf("С‡С‚РµРЅРёРµ С„Р°Р№Р»РѕРІ: %w", err)
+		return copied, fmt.Errorf("чтение файлов: %w", err)
 	}
-	a.addLog("info", fmt.Sprintf("%s: РїСЂРѕРІРµСЂРµРЅР° SMB-РїР°РїРєР° %s", c.Name, root))
+	a.addLog("info", fmt.Sprintf("%s: проверена SMB-папка %s", c.Name, root))
 	return copied, nil
 }
 
