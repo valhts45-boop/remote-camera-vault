@@ -24,6 +24,9 @@ The web interface and settings API use HTTP Basic authentication. Keep the inter
 - Copies `.mp4`, `.m4v`, `.mov`, `.avi`, `.mkv`, `.ts`, `.dav`, and `.h264` video files while preserving subfolders.
 - Ignores files modified in the last two minutes to avoid copying recordings that are still being written.
 - Writes to a `.partial` file first, then renames it after a successful copy. Files with the same destination size are skipped on later scans.
+- Configurable retention removes old video files from the local SSD and SMB source. SMB files are removed only after a complete scan and only when a same-sized local copy exists. The requested defaults are 7 days on SMB and 20 days on the SSD; setting a retention value to `0` disables cleanup for that location.
+- Copy operations preserve the source modification time so SSD retention is based on the recording file's age rather than the time it was copied.
+- The status API reports the live copied-file count and byte progress for the active camera profile; the web interface displays both as a progress bar.
 - Stores app settings in `/data/settings.json`; recordings are written to the configured destination path.
 - `GET /health` returns HTTP 204 when the server is available.
 
