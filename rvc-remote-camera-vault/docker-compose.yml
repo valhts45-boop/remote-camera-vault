@@ -7,14 +7,14 @@ services:
       APP_PORT: 8080
 
   server:
-    image: ghcr.io/valhts45-boop/remote-camera-vault:0.1.1
+    image: ghcr.io/valhts45-boop/remote-camera-vault:0.1.2
     user: "1000:1000"
     init: true
     restart: on-failure
     stop_grace_period: 1m
     environment:
       ADDR: ":8080"
-      CONFIG_PATH: /data/settings.json
+      CONFIG_PATH: /recordings/.remote-camera-vault/settings.json
       APP_USER: ${APP_USER}
       APP_PASSWORD: ${APP_PASSWORD}
       TZ: ${TZ:-UTC}
